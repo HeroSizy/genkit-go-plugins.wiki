@@ -1,0 +1,981 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>azopenai: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/HeroSizy/genkit-go-plugins/azopenai/azureopenai.go (90.1%)</option>
+				
+				<option value="file1">github.com/HeroSizy/genkit-go-plugins/azopenai/models.go (87.5%)</option>
+				
+				<option value="file2">github.com/HeroSizy/genkit-go-plugins/azopenai/openai.go (43.2%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">// Copyright 2025 herosizy
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+package azopenai
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "os"
+        "sync"
+
+        "github.com/Azure/azure-sdk-for-go/sdk/ai/azopenai"
+        "github.com/Azure/azure-sdk-for-go/sdk/azcore"
+        "github.com/Azure/azure-sdk-for-go/sdk/azcore/policy"
+        "github.com/firebase/genkit/go/ai"
+        "github.com/firebase/genkit/go/genkit"
+)
+
+const (
+        azureOpenAIProvider = "azureopenai"
+        labelPrefix         = "Azure OpenAI"
+
+        Provider    = azureOpenAIProvider
+        LabelPrefix = labelPrefix
+)
+
+// AzureOpenAI is a Genkit plugin for interacting with the Azure OpenAI service.
+type AzureOpenAI struct {
+        APIKey   string // API key to access the service. If empty, the value of the environment variable AZURE_OPEN_AI_API_KEY will be consulted.
+        Endpoint string // Azure OpenAI endpoint. If empty, the value of the environment variable AZURE_OPEN_AI_ENDPOINT will be consulted.
+
+        client  *azopenai.Client // Client for the Azure OpenAI service.
+        mu      sync.Mutex       // Mutex to control access.
+        initted bool             // Whether the plugin has been initialized.
+}
+
+// Name returns the name of the plugin.
+func (az *AzureOpenAI) Name() string <span class="cov8" title="1">{
+        return azureOpenAIProvider
+}</span>
+
+// Init initializes the Azure OpenAI plugin and all known models.
+// After calling Init, you may call [DefineModel] to create
+// and register any additional generative models
+func (az *AzureOpenAI) Init(ctx context.Context, g *genkit.Genkit) (err error) <span class="cov8" title="1">{
+        if az == nil </span><span class="cov8" title="1">{
+                az = &amp;AzureOpenAI{}
+        }</span>
+        <span class="cov8" title="1">az.mu.Lock()
+        defer az.mu.Unlock()
+        if az.initted </span><span class="cov8" title="1">{
+                return errors.New("plugin already initialized")
+        }</span>
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err != nil </span><span class="cov8" title="1">{
+                        err = fmt.Errorf("AzureOpenAI.Init: %w", err)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">apiKey := az.APIKey
+        if apiKey == "" </span><span class="cov8" title="1">{
+                apiKey = os.Getenv("AZURE_OPEN_AI_API_KEY")
+                if apiKey == "" </span><span class="cov8" title="1">{
+                        return fmt.Errorf("Azure OpenAI requires setting AZURE_OPEN_AI_API_KEY in the environment")
+                }</span>
+        }
+
+        <span class="cov8" title="1">endpoint := az.Endpoint
+        if endpoint == "" </span><span class="cov8" title="1">{
+                endpoint = os.Getenv("AZURE_OPEN_AI_ENDPOINT")
+                if endpoint == "" </span><span class="cov8" title="1">{
+                        return fmt.Errorf("Azure OpenAI requires setting AZURE_OPEN_AI_ENDPOINT in the environment")
+                }</span>
+        }
+
+        <span class="cov8" title="1">client, err := azopenai.NewClientWithKeyCredential(endpoint, azcore.NewKeyCredential(apiKey), &amp;azopenai.ClientOptions{
+                ClientOptions: azcore.ClientOptions{
+                        Telemetry: policy.TelemetryOptions{
+                                Disabled: false,
+                        },
+                },
+        })
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">az.client = client
+        az.initted = true
+
+        models, err := listModels()
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Register all supported models
+        <span class="cov8" title="1">for name, modelInfo := range models </span><span class="cov8" title="1">{
+                defineModel(g, az.client, name, modelInfo)
+        }</span>
+
+        // Register embedding models
+        <span class="cov8" title="1">embeddingModels, err := listEmbedders()
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">for _, name := range embeddingModels </span><span class="cov8" title="1">{
+                defineEmbedder(g, az.client, name)
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// DefineModel defines an unknown model with the given name.
+// The second argument describes the capability of the model.
+// Use [IsDefinedModel] to determine if a model is already defined.
+// After [Init] is called, only the known models are defined.
+func (az *AzureOpenAI) DefineModel(g *genkit.Genkit, name string, info *ai.ModelInfo) (ai.Model, error) <span class="cov8" title="1">{
+        az.mu.Lock()
+        defer az.mu.Unlock()
+        if !az.initted </span><span class="cov8" title="1">{
+                return nil, errors.New("AzureOpenAI plugin not initialized")
+        }</span>
+        <span class="cov8" title="1">models, err := listModels()
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">var mi ai.ModelInfo
+        if info == nil </span><span class="cov8" title="1">{
+                var ok bool
+                mi, ok = models[name]
+                if !ok </span><span class="cov8" title="1">{
+                        return nil, fmt.Errorf("AzureOpenAI.DefineModel: called with unknown model %q and nil ModelInfo", name)
+                }</span>
+        } else<span class="cov8" title="1"> {
+                mi = *info
+        }</span>
+
+        <span class="cov8" title="1">return defineModel(g, az.client, name, mi), nil</span>
+}
+
+// Model returns a reference to the named model.
+func Model(g *genkit.Genkit, name string) ai.Model <span class="cov8" title="1">{
+        return genkit.LookupModel(g, azureOpenAIProvider, name)
+}</span>
+
+// ModelRef creates a model reference that can be used in flows.
+func ModelRef(name string, config *OpenAIConfig) ai.ModelRef <span class="cov8" title="1">{
+        return ai.NewModelRef(azureOpenAIProvider+"/"+name, config)
+}</span>
+
+// DefineModel allows users to define a custom model configuration.
+func DefineModel(g *genkit.Genkit, name string, info *ai.ModelInfo) ai.Model <span class="cov8" title="1">{
+        return defineModel(g, nil, name, *info)
+}</span>
+
+// IsDefinedModel checks if a model is already defined.
+func IsDefinedModel(name string) bool <span class="cov0" title="0">{
+        model := genkit.LookupModel(nil, azureOpenAIProvider, name)
+        return model != nil
+}</span>
+
+// Embedder returns an embedder with the given name.
+func Embedder(g *genkit.Genkit, name string) ai.Embedder <span class="cov8" title="1">{
+        embedder := genkit.LookupEmbedder(g, azureOpenAIProvider, name)
+        if embedder == nil </span><span class="cov8" title="1">{
+                panic(fmt.Sprintf("Embedder %q was not found. Make sure you configured the Azure OpenAI plugin and that the embedder is supported.", name))</span>
+        }
+        <span class="cov8" title="1">return embedder</span>
+}
+
+// IsDefinedEmbedder checks if an embedder is supported
+func IsDefinedEmbedder(name string) bool <span class="cov8" title="1">{
+        embeddingModels, err := listEmbedders()
+        if err != nil </span><span class="cov0" title="0">{
+                return false
+        }</span>
+        <span class="cov8" title="1">for _, model := range embeddingModels </span><span class="cov8" title="1">{
+                if model == name </span><span class="cov8" title="1">{
+                        return true
+                }</span>
+        }
+        <span class="cov8" title="1">return false</span>
+}
+
+// DefineEmbedder defines an embedder with a given name
+func (a *AzureOpenAI) DefineEmbedder(g *genkit.Genkit, name string) (ai.Embedder, error) <span class="cov8" title="1">{
+        if !IsDefinedEmbedder(name) </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("embedder %s is not supported", name)
+        }</span>
+        <span class="cov8" title="1">return defineEmbedder(g, a.client, name), nil</span>
+}
+
+// IsDefinedEmbedder reports whether the named Embedder is defined by this plugin instance.
+func (a *AzureOpenAI) IsDefinedEmbedder(g *genkit.Genkit, name string) bool <span class="cov8" title="1">{
+        return genkit.LookupEmbedder(g, azureOpenAIProvider, name) != nil
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">// Copyright 2025 herosizy
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+package azopenai
+
+import (
+        "github.com/firebase/genkit/go/ai"
+)
+
+const (
+        //
+        // Reasoning models
+        // o-series models that excel at complex, multi-step tasks.
+        o4Mini = "o4-mini"
+        o3     = "o3"
+        o3Mini = "o3-mini"
+        o1     = "o1"
+        o1Mini = "o1-mini"
+        o1Pro  = "o1-pro"
+
+        // Flagship chat models
+        // Our versatile, high-intelligence flagship models.
+        gpt41          = "gpt-4.1"
+        gpt41Mini      = "gpt-4.1-mini"
+        gpt41Nano      = "gpt-4.1-nano"
+        gpt4o          = "gpt-4o"
+        gpt4oMini      = "gpt-4o-mini"
+        gpt4oAudio     = "gpt-4o-audio-preview"
+        gpt4oMiniAudio = "gpt-4o-mini-audio-preview"
+        chatgpt4o      = "chatgpt-4o-latest"
+
+        // Image generation models
+        // Models that can generate and edit images, given a natural language prompt.
+        gptImage1 = "gpt-image-1"
+        dalle3    = "dall-e-3"
+        dalle2    = "dall-e-2"
+
+        // Embeddings
+        // A set of models that can convert text into vector representations.
+        textEmbedding3Large = "text-embedding-3-large"
+        textEmbedding3Small = "text-embedding-3-small"
+
+        // Older GPT models
+        // Supported older versions of our general purpose and chat models.
+        gpt35Turbo         = "gpt-3.5-turbo"
+        gpt35TurboInstruct = "gpt-3.5-turbo-instruct"
+        gpt4               = "gpt-4"
+        gpt4Turbo          = "gpt-4-turbo"
+        gpt4TurboPreview   = "gpt-4-turbo-preview"
+
+        // Exported  model constants for external use
+        Gpt35Turbo          = gpt35Turbo
+        Gpt35TurboInstruct  = gpt35TurboInstruct
+        Gpt4                = gpt4
+        Gpt4Turbo           = gpt4Turbo
+        Gpt4TurboPreview    = gpt4TurboPreview
+        Gpt41               = gpt41
+        Gpt41Mini           = gpt41Mini
+        Gpt41Nano           = gpt41Nano
+        Gpt4o               = gpt4o
+        Gpt4oMini           = gpt4oMini
+        Gpt4oAudio          = gpt4oAudio
+        Gpt4oMiniAudio      = gpt4oMiniAudio
+        O4Mini              = o4Mini
+        O3                  = o3
+        O3Mini              = o3Mini
+        O1                  = o1
+        O1Mini              = o1Mini
+        O1Pro               = o1Pro
+        Chatgpt4o           = chatgpt4o
+        GptImage1           = gptImage1
+        Dalle3              = dalle3
+        Dalle2              = dalle2
+        TextEmbedding3Large = textEmbedding3Large
+        TextEmbedding3Small = textEmbedding3Small
+)
+
+var (
+        // List of supported Azure OpenAI models
+        azureOpenAIModels = []string{
+                gpt4,
+                gpt4Turbo,
+                gpt4TurboPreview,
+                gpt4o,
+                gpt4oMini,
+                gpt35Turbo,
+                gpt35TurboInstruct,
+                textEmbedding3Large,
+                textEmbedding3Small,
+                gpt41,
+                gpt41Mini,
+                o4Mini,
+        }
+
+        // Model capabilities for text models
+        TextModel = ai.ModelSupports{
+                Multiturn:  true,
+                Tools:      true,
+                ToolChoice: true,
+                SystemRole: true,
+                Media:      false,
+        }
+
+        // Model capabilities for multimodal models
+        MultimodalModel = ai.ModelSupports{
+                Multiturn:  true,
+                Tools:      true,
+                ToolChoice: true,
+                SystemRole: true,
+                Media:      true,
+        }
+
+        // supportedAzureOpenAIModels maps model names to their capabilities
+        supportedAzureOpenAIModels = map[string]ai.ModelInfo{
+                gpt4: {
+                        Label: "GPT-4",
+                        Versions: []string{
+                                "gpt-4",
+                        },
+                        Supports: &amp;TextModel,
+                        Stage:    ai.ModelStageStable,
+                },
+                gpt4Turbo: {
+                        Label: "GPT-4 Turbo",
+                        Versions: []string{
+                                "gpt-4-turbo",
+                        },
+                        Supports: &amp;MultimodalModel,
+                        Stage:    ai.ModelStageStable,
+                },
+                gpt4TurboPreview: {
+                        Label: "GPT-4 Turbo Preview",
+                        Versions: []string{
+                                "gpt-4-turbo-preview",
+                        },
+                        Supports: &amp;MultimodalModel,
+                        Stage:    ai.ModelStageUnstable,
+                },
+                gpt4o: {
+                        Label: "GPT-4o",
+                        Versions: []string{
+                                "gpt-4o-2024-05-13",
+                                "gpt-4o-2024-08-06",
+                        },
+                        Supports: &amp;MultimodalModel,
+                        Stage:    ai.ModelStageStable,
+                },
+                gpt4oMini: {
+                        Label: "GPT-4o Mini",
+                        Versions: []string{
+                                "gpt-4o-mini-2024-07-18",
+                        },
+                        Supports: &amp;MultimodalModel,
+                        Stage:    ai.ModelStageStable,
+                },
+                gpt35Turbo: {
+                        Label: "GPT-3.5 Turbo",
+                        Versions: []string{
+                                "gpt-3.5-turbo-0613",
+                                "gpt-3.5-turbo-16k",
+                                "gpt-3.5-turbo-16k-0613",
+                                "gpt-3.5-turbo-1106",
+                                "gpt-3.5-turbo-0125",
+                        },
+                        Supports: &amp;TextModel,
+                        Stage:    ai.ModelStageStable,
+                },
+                gpt35TurboInstruct: {
+                        Label: "GPT-3.5 Turbo Instruct",
+                        Versions: []string{
+                                "gpt-3.5-turbo-instruct-0914",
+                        },
+                        Supports: &amp;TextModel,
+                        Stage:    ai.ModelStageStable,
+                },
+                textEmbedding3Large: {
+                        Label: "Text Embedding 3 Large",
+                        Versions: []string{
+                                "text-embedding-3-large",
+                        },
+                        Supports: &amp;ai.ModelSupports{
+                                Multiturn:  false,
+                                Tools:      false,
+                                ToolChoice: false,
+                                SystemRole: false,
+                                Media:      false,
+                        },
+                        Stage: ai.ModelStageStable,
+                },
+                textEmbedding3Small: {
+                        Label: "Text Embedding 3 Small",
+                        Versions: []string{
+                                "text-embedding-3-small",
+                        },
+                        Supports: &amp;ai.ModelSupports{
+                                Multiturn:  false,
+                                Tools:      false,
+                                ToolChoice: false,
+                                SystemRole: false,
+                                Media:      false,
+                        },
+                        Stage: ai.ModelStageStable,
+                },
+                gpt41: {
+                        Label: "GPT-4.1",
+                        Versions: []string{
+                                "gpt-4.1",
+                        },
+                        Supports: &amp;MultimodalModel,
+                        Stage:    ai.ModelStageUnstable,
+                },
+                gpt41Mini: {
+                        Label: "GPT-4.1 Mini",
+                        Versions: []string{
+                                "gpt-4.1-mini",
+                        },
+                        Supports: &amp;MultimodalModel,
+                        Stage:    ai.ModelStageUnstable,
+                },
+                o4Mini: {
+                        Label: "O4 Mini",
+                        Versions: []string{
+                                "o4-mini",
+                        },
+                        Supports: &amp;MultimodalModel,
+                        Stage:    ai.ModelStageUnstable,
+                },
+        }
+)
+
+// listModels returns a map of supported models and their capabilities
+func listModels() (map[string]ai.ModelInfo, error) <span class="cov8" title="1">{
+        models := make(map[string]ai.ModelInfo, len(azureOpenAIModels))
+        for _, name := range azureOpenAIModels </span><span class="cov8" title="1">{
+                m, ok := supportedAzureOpenAIModels[name]
+                if !ok </span><span class="cov0" title="0">{
+                        continue</span> // Skip unknown models
+                }
+                <span class="cov8" title="1">models[name] = ai.ModelInfo{
+                        Label:    labelPrefix + " - " + m.Label,
+                        Versions: m.Versions,
+                        Supports: m.Supports,
+                        Stage:    m.Stage,
+                }</span>
+        }
+        <span class="cov8" title="1">return models, nil</span>
+}
+
+// listEmbedders returns the list of supported embedding models
+func listEmbedders() ([]string, error) <span class="cov8" title="1">{
+        return []string{
+                textEmbedding3Large,
+                textEmbedding3Small,
+        }, nil
+}</span>
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">// Copyright 2025 herosizy
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+package azopenai
+
+import (
+        "context"
+        "encoding/json"
+        "errors"
+        "fmt"
+        "io"
+        "strings"
+
+        "github.com/Azure/azure-sdk-for-go/sdk/ai/azopenai"
+        "github.com/Azure/azure-sdk-for-go/sdk/azcore/to"
+        "github.com/firebase/genkit/go/ai"
+        "github.com/firebase/genkit/go/genkit"
+)
+
+// OpenAIConfig represents the configuration options for Azure OpenAI models.
+type OpenAIConfig struct {
+        ai.GenerationCommonConfig
+        DeploymentName   string            `json:"deploymentName,omitempty"`   // Azure OpenAI deployment name
+        MaxTokens        *int32            `json:"maxTokens,omitempty"`        // Maximum number of tokens to generate
+        Temperature      *float32          `json:"temperature,omitempty"`      // Controls randomness (0.0 to 2.0)
+        TopP             *float32          `json:"topP,omitempty"`             // Nucleus sampling parameter
+        PresencePenalty  *float32          `json:"presencePenalty,omitempty"`  // Presence penalty (-2.0 to 2.0)
+        FrequencyPenalty *float32          `json:"frequencyPenalty,omitempty"` // Frequency penalty (-2.0 to 2.0)
+        LogitBias        map[string]*int32 `json:"logitBias,omitempty"`        // Logit bias modifications (fixed type)
+        User             string            `json:"user,omitempty"`             // User identifier
+        Seed             *int64            `json:"seed,omitempty"`             // Random seed for deterministic outputs (fixed type)
+}
+
+// EmbedConfig contains configuration for embedding requests
+type EmbedConfig struct {
+        DeploymentName string `json:"deploymentName,omitempty"`
+        User           string `json:"user,omitempty"`
+}
+
+// defineModel creates and registers a model with Genkit
+func defineModel(g *genkit.Genkit, client *azopenai.Client, name string, info ai.ModelInfo) ai.Model <span class="cov8" title="1">{
+        return genkit.DefineModel(g, azureOpenAIProvider, name, &amp;info,
+                func(ctx context.Context, mr *ai.ModelRequest, cb ai.ModelStreamCallback) (*ai.ModelResponse, error) </span><span class="cov0" title="0">{
+                        // Extract config from request
+                        var cfg OpenAIConfig
+                        if mr.Config != nil </span><span class="cov0" title="0">{
+                                if typedCfg, ok := mr.Config.(*OpenAIConfig); ok </span><span class="cov0" title="0">{
+                                        cfg = *typedCfg
+                                }</span>
+                        }
+
+                        <span class="cov0" title="0">if cfg.DeploymentName == "" </span><span class="cov0" title="0">{
+                                cfg.DeploymentName = name
+                                mr.Config = &amp;cfg
+                        }</span>
+
+                        // Convert Genkit request to Azure OpenAI format
+                        <span class="cov0" title="0">azRequest, err := convertToAzureOpenAIRequest(mr, cfg)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, fmt.Errorf("failed to convert request: %w", err)
+                        }</span>
+
+                        // Handle streaming vs non-streaming
+                        <span class="cov0" title="0">if cb != nil </span><span class="cov0" title="0">{
+                                return handleStreamingRequest(ctx, client, azRequest, cb)
+                        }</span> else<span class="cov0" title="0"> {
+                                return handleNonStreamingRequest(ctx, client, azRequest)
+                        }</span>
+                })
+}
+
+// convertToAzureOpenAIRequest converts a Genkit ModelRequest to Azure OpenAI format
+func convertToAzureOpenAIRequest(mr *ai.ModelRequest, cfg OpenAIConfig) (azopenai.ChatCompletionsOptions, error) <span class="cov8" title="1">{
+        messages := make([]azopenai.ChatRequestMessageClassification, 0, len(mr.Messages))
+
+        for _, msg := range mr.Messages </span><span class="cov8" title="1">{
+                azMsg, err := convertMessage(msg)
+                if err != nil </span><span class="cov0" title="0">{
+                        return azopenai.ChatCompletionsOptions{}, err
+                }</span>
+                <span class="cov8" title="1">messages = append(messages, azMsg)</span>
+        }
+
+        <span class="cov8" title="1">deploymentName := cfg.DeploymentName
+        if deploymentName == "" </span><span class="cov8" title="1">{
+                return azopenai.ChatCompletionsOptions{}, errors.New("deployment name is required")
+        }</span>
+
+        <span class="cov8" title="1">options := azopenai.ChatCompletionsOptions{
+                Messages:       messages,
+                DeploymentName: &amp;deploymentName,
+        }
+
+        // Apply configuration options
+        if cfg.MaxTokens != nil </span><span class="cov8" title="1">{
+                options.MaxTokens = cfg.MaxTokens
+        }</span>
+        <span class="cov8" title="1">if cfg.Temperature != nil </span><span class="cov8" title="1">{
+                options.Temperature = cfg.Temperature
+        }</span>
+        <span class="cov8" title="1">if cfg.TopP != nil </span><span class="cov8" title="1">{
+                options.TopP = cfg.TopP
+        }</span>
+        <span class="cov8" title="1">if cfg.PresencePenalty != nil </span><span class="cov8" title="1">{
+                options.PresencePenalty = cfg.PresencePenalty
+        }</span>
+        <span class="cov8" title="1">if cfg.FrequencyPenalty != nil </span><span class="cov8" title="1">{
+                options.FrequencyPenalty = cfg.FrequencyPenalty
+        }</span>
+        <span class="cov8" title="1">if len(cfg.LogitBias) &gt; 0 </span><span class="cov8" title="1">{
+                options.LogitBias = cfg.LogitBias // Now the types match
+        }</span>
+        <span class="cov8" title="1">if cfg.User != "" </span><span class="cov8" title="1">{
+                options.User = &amp;cfg.User
+        }</span>
+        <span class="cov8" title="1">if cfg.Seed != nil </span><span class="cov8" title="1">{
+                options.Seed = cfg.Seed // Now the types match
+        }</span>
+
+        // Handle tools if present
+        <span class="cov8" title="1">if len(mr.Tools) &gt; 0 </span><span class="cov8" title="1">{
+                tools, err := convertTools(mr.Tools)
+                if err != nil </span><span class="cov0" title="0">{
+                        return azopenai.ChatCompletionsOptions{}, err
+                }</span>
+                <span class="cov8" title="1">options.Tools = tools</span>
+        }
+
+        <span class="cov8" title="1">return options, nil</span>
+}
+
+// convertMessage converts a Genkit message to Azure OpenAI format
+func convertMessage(msg *ai.Message) (azopenai.ChatRequestMessageClassification, error) <span class="cov8" title="1">{
+        content := extractTextContent(msg.Content)
+
+        switch msg.Role </span>{
+        case ai.RoleSystem:<span class="cov8" title="1">
+                return &amp;azopenai.ChatRequestSystemMessage{
+                        Content: azopenai.NewChatRequestSystemMessageContent(content),
+                }, nil</span>
+        case ai.RoleUser:<span class="cov8" title="1">
+                return &amp;azopenai.ChatRequestUserMessage{
+                        Content: azopenai.NewChatRequestUserMessageContent(content),
+                }, nil</span>
+        case ai.RoleModel:<span class="cov8" title="1">
+                return &amp;azopenai.ChatRequestAssistantMessage{
+                        Content: azopenai.NewChatRequestAssistantMessageContent(content), // Fixed type
+                }, nil</span>
+        case ai.RoleTool:<span class="cov8" title="1">
+                // Tool messages need special handling
+                return &amp;azopenai.ChatRequestToolMessage{
+                        Content:    azopenai.NewChatRequestToolMessageContent(content), // Fixed type
+                        ToolCallID: to.Ptr("tool_call_id"),                             // This should be properly tracked
+                }, nil</span>
+        default:<span class="cov8" title="1">
+                return nil, fmt.Errorf("unsupported role: %s", msg.Role)</span>
+        }
+}
+
+// extractTextContent extracts text content from message parts
+func extractTextContent(parts []*ai.Part) string <span class="cov8" title="1">{
+        var textParts []string
+        for _, part := range parts </span><span class="cov8" title="1">{
+                if part.IsText() </span><span class="cov8" title="1">{
+                        textParts = append(textParts, part.Text)
+                }</span>
+                // TODO: Handle media parts for multimodal models
+        }
+        <span class="cov8" title="1">return strings.Join(textParts, "")</span>
+}
+
+// convertTools converts Genkit tools to Azure OpenAI format
+func convertTools(tools []*ai.ToolDefinition) ([]azopenai.ChatCompletionsToolDefinitionClassification, error) <span class="cov8" title="1">{
+        azTools := make([]azopenai.ChatCompletionsToolDefinitionClassification, len(tools))
+        for i, tool := range tools </span><span class="cov8" title="1">{
+                // Convert the input schema to JSON bytes
+                parametersBytes, err := json.Marshal(tool.InputSchema)
+                if err != nil </span><span class="cov8" title="1">{
+                        return nil, fmt.Errorf("failed to marshal tool parameters: %w", err)
+                }</span>
+
+                <span class="cov8" title="1">azTools[i] = &amp;azopenai.ChatCompletionsFunctionToolDefinition{
+                        Type: to.Ptr("function"),
+                        Function: &amp;azopenai.ChatCompletionsFunctionToolDefinitionFunction{
+                                Name:        &amp;tool.Name,
+                                Description: &amp;tool.Description,
+                                Parameters:  parametersBytes, // Fixed type
+                        },
+                }</span>
+        }
+        <span class="cov8" title="1">return azTools, nil</span>
+}
+
+// handleStreamingRequest handles streaming chat completions
+func handleStreamingRequest(ctx context.Context, client *azopenai.Client, options azopenai.ChatCompletionsOptions, cb ai.ModelStreamCallback) (*ai.ModelResponse, error) <span class="cov0" title="0">{
+        resp, err := client.GetChatCompletionsStream(ctx, azopenai.ChatCompletionsStreamOptions{
+                Messages:         options.Messages,
+                DeploymentName:   options.DeploymentName,
+                MaxTokens:        options.MaxTokens,
+                Temperature:      options.Temperature,
+                TopP:             options.TopP,
+                PresencePenalty:  options.PresencePenalty,
+                FrequencyPenalty: options.FrequencyPenalty,
+                LogitBias:        options.LogitBias,
+                User:             options.User,
+                Seed:             options.Seed,
+                Tools:            options.Tools,
+                N:                to.Ptr[int32](1),
+        }, nil)
+
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to get chat completions stream: %w", err)
+        }</span>
+        <span class="cov0" title="0">defer resp.ChatCompletionsStream.Close()
+
+        var fullContent strings.Builder
+        var finishReason ai.FinishReason
+
+        for </span><span class="cov0" title="0">{
+                chatCompletion, err := resp.ChatCompletionsStream.Read()
+                if errors.Is(err, io.EOF) </span><span class="cov0" title="0">{
+                        break</span>
+                }
+                <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("failed to read chat completion: %w", err)
+                }</span>
+
+                <span class="cov0" title="0">for _, choice := range chatCompletion.Choices </span><span class="cov0" title="0">{
+                        if choice.Delta.Content != nil </span><span class="cov0" title="0">{
+                                content := *choice.Delta.Content
+                                fullContent.WriteString(content)
+
+                                // Call the streaming callback
+                                if cb != nil </span><span class="cov0" title="0">{
+                                        chunk := &amp;ai.ModelResponseChunk{ // Fixed type
+                                                Content: []*ai.Part{ai.NewTextPart(content)},
+                                                Role:    ai.RoleModel,
+                                        }
+                                        if err := cb(ctx, chunk); err != nil </span><span class="cov0" title="0">{
+                                                return nil, fmt.Errorf("streaming callback error: %w", err)
+                                        }</span>
+                                }
+                        }
+
+                        <span class="cov0" title="0">if choice.FinishReason != nil </span><span class="cov0" title="0">{
+                                finishReason = convertFinishReason(*choice.FinishReason)
+                        }</span>
+                }
+        }
+
+        // Return the final response
+        <span class="cov0" title="0">return &amp;ai.ModelResponse{
+                Message: &amp;ai.Message{ // Fixed structure
+                        Content: []*ai.Part{ai.NewTextPart(fullContent.String())},
+                        Role:    ai.RoleModel,
+                },
+                FinishReason: finishReason,
+        }, nil</span>
+}
+
+// handleNonStreamingRequest handles non-streaming chat completions
+func handleNonStreamingRequest(ctx context.Context, client *azopenai.Client, options azopenai.ChatCompletionsOptions) (*ai.ModelResponse, error) <span class="cov0" title="0">{
+        resp, err := client.GetChatCompletions(ctx, options, nil)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to get chat completions: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">if len(resp.Choices) == 0 </span><span class="cov0" title="0">{
+                return nil, errors.New("no choices returned from Azure OpenAI")
+        }</span>
+
+        <span class="cov0" title="0">choice := resp.Choices[0]
+        content := ""
+        if choice.Message.Content != nil </span><span class="cov0" title="0">{
+                content = *choice.Message.Content
+        }</span>
+
+        <span class="cov0" title="0">finishReason := ai.FinishReasonStop
+        if choice.FinishReason != nil </span><span class="cov0" title="0">{
+                finishReason = convertFinishReason(*choice.FinishReason)
+        }</span>
+
+        <span class="cov0" title="0">return &amp;ai.ModelResponse{
+                Message: &amp;ai.Message{ // Fixed structure
+                        Content: []*ai.Part{ai.NewTextPart(content)},
+                        Role:    ai.RoleModel,
+                },
+                FinishReason: finishReason,
+        }, nil</span>
+}
+
+// convertFinishReason converts Azure OpenAI finish reason to Genkit format
+func convertFinishReason(reason azopenai.CompletionsFinishReason) ai.FinishReason <span class="cov8" title="1">{
+        switch reason </span>{
+        case azopenai.CompletionsFinishReasonStopped:<span class="cov8" title="1">
+                return ai.FinishReasonStop</span>
+        case azopenai.CompletionsFinishReasonTokenLimitReached:<span class="cov8" title="1">
+                return ai.FinishReasonLength</span>
+        case azopenai.CompletionsFinishReasonContentFiltered:<span class="cov8" title="1">
+                return ai.FinishReasonBlocked</span>
+        case azopenai.CompletionsFinishReasonToolCalls:<span class="cov8" title="1">
+                return ai.FinishReasonStop</span> // TODO: Handle tool calls properly
+        default:<span class="cov8" title="1">
+                return ai.FinishReasonOther</span>
+        }
+}
+
+// defineEmbedder creates a new embedder for the specified embedding model
+func defineEmbedder(g *genkit.Genkit, client *azopenai.Client, name string) ai.Embedder <span class="cov8" title="1">{
+        return genkit.DefineEmbedder(g, azureOpenAIProvider, name, func(ctx context.Context, req *ai.EmbedRequest) (*ai.EmbedResponse, error) </span><span class="cov0" title="0">{
+                // Extract configuration from request options
+                var config *EmbedConfig
+                if opts, ok := req.Options.(*EmbedConfig); ok </span><span class="cov0" title="0">{
+                        config = opts
+                }</span> else<span class="cov0" title="0"> {
+                        // Use default config with the model name as deployment name
+                        config = &amp;EmbedConfig{
+                                DeploymentName: name,
+                        }
+                }</span>
+
+                // Convert input documents to strings
+                <span class="cov0" title="0">var input []string
+                for _, doc := range req.Input </span><span class="cov0" title="0">{
+                        // Extract text content from each document
+                        var textParts []string
+                        for _, part := range doc.Content </span><span class="cov0" title="0">{
+                                if part.Text != "" </span><span class="cov0" title="0">{
+                                        textParts = append(textParts, part.Text)
+                                }</span>
+                        }
+                        <span class="cov0" title="0">if len(textParts) &gt; 0 </span><span class="cov0" title="0">{
+                                input = append(input, strings.Join(textParts, " "))
+                        }</span>
+                }
+
+                <span class="cov0" title="0">if len(input) == 0 </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("no text content found in input documents")
+                }</span>
+
+                // Call Azure OpenAI embeddings API
+                <span class="cov0" title="0">body := azopenai.EmbeddingsOptions{
+                        Input:          input,
+                        DeploymentName: to.Ptr(config.DeploymentName),
+                }
+
+                if config.User != "" </span><span class="cov0" title="0">{
+                        body.User = to.Ptr(config.User)
+                }</span>
+
+                <span class="cov0" title="0">resp, err := client.GetEmbeddings(ctx, body, nil)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("failed to get embeddings from Azure OpenAI: %w", err)
+                }</span>
+
+                // Convert Azure OpenAI response to Genkit format
+                <span class="cov0" title="0">var embeddings []*ai.Embedding
+                for _, item := range resp.Data </span><span class="cov0" title="0">{
+                        embeddings = append(embeddings, &amp;ai.Embedding{
+                                Embedding: item.Embedding,
+                        })
+                }</span>
+
+                <span class="cov0" title="0">return &amp;ai.EmbedResponse{
+                        Embeddings: embeddings,
+                }, nil</span>
+        })
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
